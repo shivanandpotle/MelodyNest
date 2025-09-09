@@ -41,7 +41,9 @@ async function getSongs(folder) {
   for (let index = 0; index < as.length; index++) {
     const element = as[index];
     if (element.href.endsWith(".mp3")) {
-      songs.push(element.href.split(`/${folder}/`)[1]);
+      // *** FIX: Decode the song name before pushing it to the array ***
+      // This ensures the array holds clean, readable names.
+      songs.push(decodeURIComponent(element.href.split(`/${folder}/`)[1]));
     }
   }
 
@@ -49,10 +51,11 @@ async function getSongs(folder) {
   let songUL = document.querySelector(".songList").getElementsByTagName("ul")[0];
   songUL.innerHTML = "";
   for (const song of songs) {
+    // Now we don't need to decode here as the 'song' variable is already clean
     songUL.innerHTML += `<li>
             <img class="invert" src="images/music.svg" alt="">
             <div class="info">
-                <div>${decodeURIComponent(song)}</div>
+                <div>${song}</div>
                 <div>Harry</div>
             </div>
             <div class="playNow">
@@ -80,12 +83,13 @@ async function getSongs(folder) {
  * @param {boolean} [pause=false] - If true, loads the song but doesn't play it immediately.
  */
 const playMusic = (track, pause = false) => {
+  // The browser will automatically handle encoding the track name for the URL
   currentSong.src = `/${currFolder}/` + track;
   if (!pause) {
     currentSong.play();
     play.src = "images/pause.svg";
   }
-  document.querySelector(".songinfo").innerHTML = decodeURIComponent(track);
+  document.querySelector(".songinfo").innerHTML = track; // track is already decoded
   document.querySelector(".songtime").innerHTML = "00:00 / 00:00";
 };
 
@@ -140,36 +144,32 @@ async function main() {
     document.querySelector(".left").style.left = "-120%";
   });
   
-  // *** MORE ROBUST PREVIOUS BUTTON LOGIC ***
+  // Previous button event listener
   previous.addEventListener("click", () => {
-    // A more reliable way to get just the filename
+    // *** FIX: Get the track name and decode it for comparison ***
     let currentTrack = decodeURIComponent(currentSong.src.substring(currentSong.src.lastIndexOf("/") + 1));
     let index = songs.indexOf(currentTrack);
 
     if (index !== -1) { // Check if the song was found
-      // Use modulo for clean looping
       let newIndex = (index - 1 + songs.length) % songs.length;
       playMusic(songs[newIndex]);
     }
   });
 
-  // *** MORE ROBUST NEXT BUTTON LOGIC ***
+  // Next button event listener
   next.addEventListener("click", () => {
-    // A more reliable way to get just the filename
     let currentTrack = decodeURIComponent(currentSong.src.substring(currentSong.src.lastIndexOf("/") + 1));
     let index = songs.indexOf(currentTrack);
 
     if (index !== -1) { // Check if the song was found
-      // Use modulo for clean looping
       let newIndex = (index + 1) % songs.length;
       playMusic(songs[newIndex]);
     }
   });
 
-  // *** NEW: Add event listener for when a song ends to play the next one ***
+  // Event listener for when a song ends to play the next one
   currentSong.addEventListener("ended", () => {
-    // This is the same as clicking the "next" button
-    next.click();
+    next.click(); // Simply trigger the 'next' button's logic
   });
 
   // Load the playlist whenever an album card is clicked
@@ -177,7 +177,6 @@ async function main() {
     e.addEventListener("click", async (item) => {
       let folder = item.currentTarget.dataset.folder;
       await getSongs(`songs/${folder}`);
-      // Automatically play the first song of the new playlist
       if (songs && songs.length > 0) {
         playMusic(songs[0]);
       }
